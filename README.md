@@ -76,7 +76,7 @@ Metrics include FVE, cosine alignment, MSE, neighbor preservation, layer-band su
 
 The default model is `HuggingFaceTB/SmolLM2-135M`. It is small enough for local activation extraction while still exposing transformer hidden states suitable for interpretability analysis.
 
-The default dataset is the Gutenberg poetry corpus through `biglam/gutenberg-poetry-corpus`. It is intentionally text-only and modestly scoped: large enough to expose nontrivial lexical, rhythmic, and contextual variation, but still small enough for reviewers to rerun the artifact without treating data acquisition as a separate systems project. The active dataset can be changed in `configs/default.yaml` without changing code.
+The default dataset is the TinyStories through `roneneldan/TinyStories`. It is intentionally text-only and modestly scoped: large enough to expose nontrivial lexical, rhythmic, and contextual variation, but still small enough for reviewers to rerun the artifact without treating data acquisition as a separate systems project. The active dataset can be changed in `configs/default.yaml` without changing code.
 
 Local storage is configured as:
 
@@ -147,7 +147,7 @@ Tested runtime:
 
 - Python 3.12
 - macOS on Apple Silicon / arm64
-- PyTorch device `auto` with MPS support when available and CPU fallback
+- PyTorch device `auto` with MPS/CUDA support when available and CPU fallback
 
 ## Current Result Summary
 
