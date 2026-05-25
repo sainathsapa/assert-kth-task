@@ -17,3 +17,4 @@ networkx
 ipywidgets
 scipy
 notebook
+plotly
