@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "assert-kth"
+version = "0.1.0"
+description = "Local-first LLM interpretability research artifact for natural-language activation bottlenecks."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Research Artifact Maintainers" }]
+dependencies = [
+  "PyYAML>=6.0",
+  "numpy>=1.26",
+  "torch>=2.2",
+  "transformers>=4.41",
+  "datasets>=2.19",
+  "sentence-transformers>=2.7",
+  "scikit-learn>=1.4",
+  "matplotlib>=3.8",
+  "pandas>=2.2",
+  "tqdm>=4.66",
+  "safetensors>=0.4",
+]
+
+[project.optional-dependencies]
+dev = [
+  "ipykernel>=6.29",
+  "nbconvert>=7.17",
+  "pytest>=8.0",
+]
+
+[project.scripts]
+assert-kth-run-pipeline = "assert_kth.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

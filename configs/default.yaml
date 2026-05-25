@@ -1,0 +1,99 @@
+seed: 7
+
+paths:
+  data_dir: data
+  raw_data_dir: data/raw
+  processed_data_dir: data/processed
+  metadata_dir: data/metadata
+  hf_home: models/downloaded
+  hf_datasets_cache: data/raw
+  hf_models_cache: models/downloaded/huggingface
+  matplotlib_cache: outputs/logs/matplotlib
+  downloaded_models_dir: models/downloaded
+  tokenizer_dir: models/downloaded/tokenizers
+  checkpoints_dir: models/checkpoints
+  activations_npz: data/processed/activations.npz
+  sampled_npz: data/processed/sampled_activations.npz
+  explanations_json: data/processed/explanations.json
+  explanation_embeddings_npz: data/processed/explanation_embeddings.npz
+  context_embeddings_npz: data/processed/context_embeddings.npz
+  reconstructor_dir: models/checkpoints/reconstructor
+  autoencoder_dir: models/checkpoints/autoencoder
+  random_projection_dir: models/checkpoints/random_projection
+  context_only_dir: models/checkpoints/context_only
+  random_explanation_dir: models/checkpoints/random_explanation
+  eval_json: outputs/metrics/evaluation.json
+  figures_dir: outputs/figures
+  tables_dir: outputs/tables
+  reports_dir: outputs/reports
+  logs_dir: outputs/logs
+  metrics_dir: outputs/metrics
+  manifests_dir: experiments/manifests
+  comparisons_dir: experiments/comparisons
+  interactive_graphs_dir: outputs/interactive_graphs
+  graph_interpretations_dir: outputs/reports/graph_interpretations
+
+model:
+  # name: Qwen/Qwen2.5-1.5B-Instruct
+  name: HuggingFaceTB/SmolLM2-135M  
+  local_files_only: false
+  revision: main
+  device: auto
+  dtype: float32
+  max_length: 128
+
+experiments:
+  project_name: assert-kth
+  description: Local-first interpretability study of natural-language activation bottlenecks.
+  decoding_strategies:
+    - name: deterministic
+      temperature: 0.0
+      top_p: 1.0
+      do_sample: false
+    - name: low_temperature
+      temperature: 0.3
+      top_p: 0.95
+      do_sample: true
+    - name: exploratory
+      temperature: 0.8
+      top_p: 0.9
+      do_sample: true
+
+data:
+  dataset_name: roneneldan/TinyStories
+  dataset_config: default
+  split: train
+  text_field: text
+  max_texts: 200
+  max_tokens_per_text: 128
+  context_window: 24
+
+sampling:
+  per_layer: 64
+  k_neighbors: 8
+  deduplicate_by_context: true
+  clustering_k: 16
+
+verbalization:
+  backend: generator
+  # generator_model: HuggingFaceTB/SmolLM2-135M
+  generator_model: null
+  max_new_tokens: 48
+  min_context_chars: 32
+
+embeddings:
+  model_name: all-MiniLM-L6-v2
+
+training:
+  batch_size: 32
+  epochs: 200
+  learning_rate: 0.0005
+  hidden_dim: 512
+  val_fraction: 0.2
+
+random_projection:
+  projection_dim: 128
+
+evaluation:
+  neighbor_k: 12
+  qualitative_examples: 16

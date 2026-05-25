@@ -1,0 +1,228 @@
+# ASSERT-KTH: A Reproduction Study of Natural-Language Activation Reconstruction
+
+ASSERT-KTH: A Reproduction Study of Natural-Language Activation Reconstruction is a compact computational research artifact for studying whether natural-language explanations preserve recoverable information about internal LLM activations.
+
+The central experiment is deliberately narrow:
+
+```text
+text -> downloaded LLM -> token activations -> explanation -> embedding -> reconstructed activation
+```
+
+The repository is designed to be small, local-first, and reviewable. It avoids hidden global caches where practical, keeps one canonical configuration, and writes research outputs to a single `outputs/` tree.
+
+## Research Question
+
+Can a human-readable explanation act as a scoped approximation bottleneck for model internals, or does semantic compression discard the activation geometry necessary for reconstruction?
+
+The current result is a controlled negative finding: numeric bottlenecks reconstruct activations well, while the heuristic natural-language bottleneck preserves little topology. This points to verbalizer collapse as the primary failure mode, not activation irrecoverability.
+
+## Research Hypothesis
+
+This reproduction investigates whether high-fidelity natural-language reconstruction requires a learned semantic verbalizer, or whether lightweight heuristic verbalization is sufficient.
+
+The working hypothesis is that a frozen language bottleneck can preserve coarse directional activation information, but high-fidelity reconstruction requires a verbalizer trained against the reconstruction objective. The reported results support this hypothesis: verbalizer quality is the dominant factor limiting natural-language reconstruction fidelity.
+
+## Repository Structure
+
+```text
+.
+├── README.md
+├── LICENSE
+├── Makefile
+├── pyproject.toml
+├── requirements.txt
+├── assert_kth.ipynb
+├── configs/
+│   └── default.yaml
+├── data/
+│   ├── raw/          # dataset cache
+│   ├── processed/    # activations, samples, explanations, embeddings
+│   └── metadata/     # model/tokenizer/cache diagnostics
+├── models/
+│   ├── downloaded/   # local model and tokenizer cache
+│   └── checkpoints/  # trained reconstructors and baselines
+├── outputs/
+│   ├── figures/
+│   ├── tables/
+│   ├── metrics/
+│   ├── reports/
+│   └── logs/
+├── experiments/
+│   ├── manifests/    # run manifests
+│   └── comparisons/  # optional multi-run summaries
+├── src/assert_kth/
+├── tests/
+└── docs/
+```
+
+Every top-level directory has one responsibility. There is one config source (`configs/default.yaml`), one manifest location (`experiments/manifests`), and one output tree (`outputs`).
+
+## Methodology
+
+The canonical pipeline:
+
+1. Extract post-block token activations from the configured LLM.
+2. Sample a layer-balanced activation subset.
+3. Generate activation-neighborhood explanations.
+4. Embed explanations and raw contexts.
+5. Train the language-bottleneck reconstructor.
+6. Train direct autoencoder and random projection baselines.
+7. Evaluate reconstruction fidelity and topology preservation.
+8. Export figures, tables, metrics, reports, and a run manifest.
+
+Metrics include FVE, cosine alignment, MSE, neighbor preservation, layer-band summaries, explanation diversity, and error distributions.
+
+## Model and Storage
+
+The default model is `HuggingFaceTB/SmolLM2-135M`. It is small enough for local activation extraction while still exposing transformer hidden states suitable for interpretability analysis.
+
+The default dataset is the Gutenberg poetry corpus through `biglam/gutenberg-poetry-corpus`. It is intentionally text-only and modestly scoped: large enough to expose nontrivial lexical, rhythmic, and contextual variation, but still small enough for reviewers to rerun the artifact without treating data acquisition as a separate systems project. The active dataset can be changed in `configs/default.yaml` without changing code.
+
+Local storage is configured as:
+
+- datasets: `data/raw`
+- activations and derived arrays: `data/processed`
+- downloaded model/tokenizer cache: `models/downloaded`
+- trained checkpoints: `models/checkpoints`
+- diagnostics and model metadata: `data/metadata`
+- metrics and plots: `outputs`
+- run manifests: `experiments/manifests`
+
+Download and cache visibility is intentional. The CLI writes colored progress to the terminal and a persistent execution log to `outputs/logs/pipeline.log`. The notebook displays dataset/model cache paths, file counts, cache sizes, and a recent log excerpt so reviewers can see whether the artifact used a fresh download or an existing local cache.
+
+## Reproducibility
+
+Checklist:
+
+- deterministic seed configured in `configs/default.yaml`
+- dataset/model caches stored under repository-local paths
+- checkpoints and metrics written to canonical artifact directories
+- run manifests exported to `experiments/manifests`
+- tables and figures regenerated by the canonical notebook
+- tests cover numerical metrics, sampling, runtime helpers, and artifact utilities
+
+Install:
+
+```bash
+python3.12 -m venv .venv
+./.venv/bin/pip install --upgrade pip
+./.venv/bin/pip install -r requirements.txt
+./.venv/bin/pip install -e .
+```
+
+Prepare a fresh artifact tree:
+
+```bash
+./setup.sh --fresh
+```
+
+Run tests:
+
+```bash
+make test
+```
+
+Run the full pipeline:
+
+```bash
+make run
+```
+
+The run writes a complete log to:
+
+```text
+outputs/logs/pipeline.log
+```
+
+Open the research notebook:
+
+```bash
+make kernel
+```
+
+Then run `assert_kth.ipynb` from the repository root.
+
+Tested runtime:
+
+- Python 3.12
+- macOS on Apple Silicon / arm64
+- PyTorch device `auto` with MPS support when available and CPU fallback
+
+## Current Result Summary
+
+| Method | FVE | Cosine | Neighbor Preservation | MSE |
+|---|---:|---:|---:|---:|
+| Language bottleneck | 0.0811 | 0.5832 | 0.0197 | 13377.6 |
+| Context-only | 0.1172 | 0.3411 | 0.0136 | 12852.8 |
+| Random explanation | 0.0007 | 0.5127 | 0.0058 | 14548.2 |
+| Random projection | 0.9932 | 0.8767 | 0.7359 | 98.3 |
+| Direct autoencoder | 0.9990 | 0.9562 | 0.8786 | 15.0 |
+
+Reviewer-facing figures are written to `outputs/figures/`. The strongest single figure is `outputs/figures/baseline_comparison.png`, which shows that direct numeric bottlenecks preserve activation geometry while the natural-language path remains near the random-explanation control. The layer-wise error analysis in `outputs/figures/language_error_analysis.png` localizes where the language bottleneck degrades.
+
+## Example Explanations
+
+Qualitative examples are exported to `outputs/figures/qualitative_cards.md` and summarized below. The key pattern is that many distinct activation contexts collapse into a small set of generic explanations.
+
+| Activation Contexts | Generated Explanation | Reconstruction Error |
+|---|---|---:|
+| `small stones... spiders... rabbit` / pond and turtle neighbor contexts | discourse contrast across nearby clauses | low, MSE 12.0 |
+| `Papa explained it was like a game` / triangle-in-puddle neighbor | local semantic content implied by phrase | low, MSE 23.2 |
+| `the prince was leaving... teacher said` / strange figure neighbor | local semantic content implied by phrase | low, MSE 27.1 |
+| `Jack and Jill loved to match` / black record neighbor | local semantic content implied by phrase | medium, MSE 33.2 |
+| `picnic in the park... favorite snack` / pumpkin garden neighbor | discourse contrast across nearby clauses | medium, MSE 57.6 |
+| `Frank looked confused... reverse` / trip-packing neighbor | punctuation, clause boundaries, or discourse rhythm | high, MSE 361.6 |
+| `Fluffy and Timmy played outside` / chalk drawing neighbor | entity identity or salient referential information | high, MSE 7869.4 |
+| `What are you doing grandma?... adding yarn` / winter garden neighbor | local semantic content implied by phrase | high, MSE 686727.5 |
+
+The interpretation is intentionally conservative: the language path is currently too collapsed to preserve activation topology. The strong numeric baselines show that the target activations are reconstructible, so future work should improve the verbalizer rather than only enlarging the reconstructor.
+
+## Discussion
+
+These results suggest that the principal challenge in natural-language autoencoding is not compression capacity, but semantic alignment between explanations and activation geometry. Numeric bottlenecks preserve variance extremely well, while heuristic explanations collapse diverse activations into semantically coarse descriptions. This indicates that natural language acts as a highly lossy bottleneck unless explanations are explicitly optimized for reconstruction fidelity. The negative result is therefore diagnostic: it isolates the verbalizer as the main research target rather than treating reconstruction failure as evidence that activations are unrecoverable.
+
+## Notebook
+
+`assert_kth.ipynb` is the canonical research artifact. It contains:
+
+- scientific framing and hypothesis,
+- model architecture and tokenizer diagnostics,
+- downloaded-model explanation probes saved to `outputs/reports/llm_explanation_probe.json`,
+- colored cache/download diagnostics and runtime log excerpts,
+- local cache and parameter analysis,
+- activation geometry analysis,
+- verbalizer sensitivity and failure analysis,
+- embedding-space diagnostics,
+- baseline comparisons,
+- convergence and error plots,
+- manifest/report export.
+
+The notebook writes into the same canonical locations as the pipeline: `data/`, `models/`, `outputs/`, and `experiments/`.
+
+## Limitations
+
+- No RL-based verbalizer optimization.
+- Small model scale relative to the original NLA setup.
+- Limited activation dataset and single-seed evaluation.
+- Sentence-embedding bottleneck is frozen and not jointly optimized with reconstruction.
+- No iterative explanation refinement loop.
+- Geometric metrics do not replace causal intervention studies.
+- The reported result should be read as a scoped mechanistic diagnosis, not a general upper bound on natural-language autoencoders.
+
+## Future Work
+
+Future work should replace heuristic verbalization with RL or other reconstruction-optimized verbalizer training, train jointly optimized explanation embeddings, investigate sparse autoencoder latents as the activation target, and evaluate whether chain-of-thought or iterative explanations improve reconstruction fidelity. Larger model-scale and seed sweeps would clarify whether the current failure mode is primarily due to verbalizer collapse, model scale, or dataset size.
+
+## Citation
+
+```bibtex
+@software{assert_kth_artifact,
+  title = {ASSERT-KTH: Natural-Language Bottlenecks for LLM Activation Reconstruction},
+  year = {2026},
+  note = {Local-first computational research artifact}
+}
+```
+
+## License
+
+MIT. Users are responsible for complying with upstream model and dataset licenses.
